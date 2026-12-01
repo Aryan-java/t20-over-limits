@@ -23,6 +23,7 @@ export type Database = {
           session_id: string
           team_id: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_admin?: boolean
@@ -59,6 +60,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_id: string
           code: string
@@ -84,15 +86,16 @@ export type Database = {
           actor_user_id: string | null
           created_at: string
           id: number
-          payload: Json
+          payload: NonNullable<Json>
           room_id: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           created_at?: string
           id?: number
-          payload?: Json
+          payload?: NonNullable<Json>
           room_id: string
           type: string
         }
@@ -100,7 +103,7 @@ export type Database = {
           actor_user_id?: string | null
           created_at?: string
           id?: number
-          payload?: Json
+          payload?: NonNullable<Json>
           room_id?: string
           type?: string
         }
@@ -117,19 +120,20 @@ export type Database = {
       multiplayer_match_state: {
         Row: {
           room_id: string
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           room_id: string
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
         Update: {
           room_id?: string
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
@@ -147,16 +151,17 @@ export type Database = {
         Row: {
           created_at: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           room_id: string
           side: string
           submitted_by: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           room_id: string
           side: string
           submitted_by: string
@@ -165,7 +170,7 @@ export type Database = {
         Update: {
           created_at?: string
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           room_id?: string
           side?: string
           submitted_by?: string
@@ -192,6 +197,7 @@ export type Database = {
           team_side: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           display_name: string
           id?: string
@@ -227,6 +233,7 @@ export type Database = {
           room_id: string
           seed: string
         }
+        ComputedFields: never
         Insert: {
           room_id: string
           seed?: string
@@ -252,21 +259,22 @@ export type Database = {
           host_user_id: string
           id: string
           paused_from: string | null
-          settings: Json
-          setups: Json
+          settings: NonNullable<Json>
+          setups: NonNullable<Json>
           status: string
           team_a: Json | null
           team_b: Json | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
           host_user_id: string
           id?: string
           paused_from?: string | null
-          settings?: Json
-          setups?: Json
+          settings?: NonNullable<Json>
+          setups?: NonNullable<Json>
           status?: string
           team_a?: Json | null
           team_b?: Json | null
@@ -278,8 +286,8 @@ export type Database = {
           host_user_id?: string
           id?: string
           paused_from?: string | null
-          settings?: Json
-          setups?: Json
+          settings?: NonNullable<Json>
+          setups?: NonNullable<Json>
           status?: string
           team_a?: Json | null
           team_b?: Json | null
@@ -313,6 +321,7 @@ export type Database = {
           total_wickets: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           balls_bowled?: number
           balls_faced?: number
@@ -380,6 +389,7 @@ export type Database = {
           sixes: number
           team_name: string | null
         }
+        ComputedFields: never
         Insert: {
           balls_faced?: number
           created_at?: string
@@ -464,8 +474,8 @@ export type Database = {
           host_user_id: string
           id: string
           paused_from: string | null
-          settings: Json
-          setups: Json
+          settings: NonNullable<Json>
+          setups: NonNullable<Json>
           status: string
           team_a: Json | null
           team_b: Json | null
@@ -478,7 +488,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      mp_require_uid: { Args: never; Returns: string }
+      mp_require_uid: { Args: Record<PropertyKey, never>; Returns: string }
       mp_set_my_squad: {
         Args: { p_room: string; p_team: Json }
         Returns: undefined
