@@ -98,7 +98,7 @@ export function getDRSReplayBallPath(
   const track = incident.evidence.ballTrack;
   const targetX = isLBW
     ? track === "missing" ? 0.86 : track === "umpires-call" ? 0.25 : 0.03
-    : incident.evidence.edgeDetected ? 0.42 : 0.82;
+    : incident.evidence.edgeDetected ? 0.42 : 1;
   const endY = isLBW ? 0.47 : 0.72;
   const endZ = isLBW ? 3.55 : 5.4;
 
