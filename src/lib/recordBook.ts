@@ -1,7 +1,7 @@
 /**
  * Pure record-book calculations for the All-Time Records page.
- * Player career records come from the saved all-time stats rows (already aggregated by name);
- * appearance, win, award and team records come from completed match history.
+ * Player career records come from saved all-time stats rows (already aggregated by name).
+ * The team record archive stores only compact completed-match score and result summaries.
  */
 
 export interface StatRow {
@@ -78,6 +78,55 @@ export interface HistMatch {
   manOfTheMatch?: { name?: string } | null;
 }
 
+/** Small, reset-proof record evidence; deliberately excludes player appearances and awards. */
+export interface TeamRecordMatch {
+  id?: string;
+  isCompleted: boolean;
+  result: string | null;
+  team1: { name: string };
+  team2: { name: string };
+  firstInnings: { battingTeam?: string; totalRuns?: number; wickets?: number } | null;
+  secondInnings: { battingTeam?: string; totalRuns?: number; wickets?: number } | null;
+}
+
+function snapshotInnings(innings: HistMatch["firstInnings"]): TeamRecordMatch["firstInnings"] {
+  if (!innings) return null;
+  return {
+    battingTeam: typeof innings.battingTeam === "string" ? innings.battingTeam : undefined,
+    totalRuns: typeof innings.totalRuns === "number" && Number.isFinite(innings.totalRuns) ? innings.totalRuns : undefined,
+    wickets: typeof innings.wickets === "number" && Number.isFinite(innings.wickets) ? innings.wickets : undefined,
+  };
+}
+
+function toTeamRecordSnapshot(match: HistMatch): TeamRecordMatch | null {
+  const team1 = match?.team1?.name;
+  const team2 = match?.team2?.name;
+  if (match?.isCompleted === false || !team1 || !team2) return null;
+  return {
+    ...(match.id ? { id: match.id } : {}),
+    isCompleted: match.isCompleted !== false,
+    result: match.result ?? null,
+    team1: { name: team1 },
+    team2: { name: team2 },
+    firstInnings: snapshotInnings(match.firstInnings),
+    secondInnings: snapshotInnings(match.secondInnings),
+  };
+}
+
+/** Merge completed-match evidence by ID so rehydration and tournament resets never duplicate it. */
+export function mergeTeamRecordHistory(...histories: (readonly HistMatch[] | undefined)[]): TeamRecordMatch[] {
+  const records = new Map<string, TeamRecordMatch>();
+  histories.forEach((history) => {
+    (history || []).forEach((match) => {
+      const snapshot = toTeamRecordSnapshot(match);
+      if (!snapshot) return;
+      const key = snapshot.id ? `id:${snapshot.id}` : `legacy:${JSON.stringify(snapshot)}`;
+      records.set(key, snapshot);
+    });
+  });
+  return Array.from(records.values());
+}
+
 /** Winner from the engine's result text ("X won by N runs/wickets"); null when unknown/tied. */
 export function parseWinner(m: HistMatch): { name: string; margin: number; kind: "runs" | "wickets" } | null {
   const r = m.result || "";
@@ -89,69 +138,37 @@ export function parseWinner(m: HistMatch): { name: string; margin: number; kind:
   return { name, margin: parseInt(match[2], 10), kind: /run/i.test(match[3]) ? "runs" : "wickets" };
 }
 
-function lineup(m: HistMatch, side: 1 | 2): string[] {
-  const setup = side === 1 ? m.team1Setup : m.team2Setup;
-  const team = side === 1 ? m.team1 : m.team2;
-  const xi = setup?.playingXI || (team?.squad || []).filter((p: any) => p?.isPlaying);
-  const names = xi.map((p: any) => p?.name).filter(Boolean);
-  if (setup?.substitutedOutPlayer?.name) names.push(setup.substitutedOutPlayer.name);
-  return Array.from(new Set(names));
-}
-
-export function historyRecords(history: HistMatch[]): { appearance: RecordResult[]; team: RecordResult[]; matchCount: number } {
-  const done = history.filter((m) => m && m.isCompleted !== false && m.result && m.team1?.name && m.team2?.name);
-  const played = new Map<string, number>();
-  const wins = new Map<string, number>();
-  const potm = new Map<string, number>();
-  const tPlayed = new Map<string, number>();
-  const tWins = new Map<string, number>();
+export function historyRecords(history: HistMatch[]): { team: RecordResult[]; matchCount: number } {
+  const done = history.filter((m) => m && m.isCompleted !== false && m.team1?.name && m.team2?.name);
   const totals: { team: string; runs: number; wkts: number; vs: string }[] = [];
   const winsByRuns: { team: string; m: number; vs: string }[] = [];
   const winsByWkts: { team: string; m: number; vs: string }[] = [];
-  const inc = (map: Map<string, number>, k: string) => map.set(k, (map.get(k) || 0) + 1);
 
-  const sorted = [...done].sort((a, b) => new Date(a.completedAt || a.matchDate || 0).getTime() - new Date(b.completedAt || b.matchDate || 0).getTime());
-  const streak = new Map<string, { cur: number; best: number }>();
-
-  for (const m of sorted) {
-    const t1 = m.team1!.name!, t2 = m.team2!.name!;
+  for (const m of done) {
+    const t1 = m.team1?.name;
+    const t2 = m.team2?.name;
+    if (!t1 || !t2) continue;
     const w = parseWinner(m);
-    [t1, t2].forEach((t) => inc(tPlayed, t));
-    const l1 = lineup(m, 1), l2 = lineup(m, 2);
-    l1.forEach((p) => inc(played, p)); l2.forEach((p) => inc(played, p));
     if (w) {
-      inc(tWins, w.name);
-      (w.name === t1 ? l1 : l2).forEach((p) => inc(wins, p));
       const loser = w.name === t1 ? t2 : t1;
       (w.kind === "runs" ? winsByRuns : winsByWkts).push({ team: w.name, m: w.margin, vs: loser });
     }
-    for (const t of [t1, t2]) {
-      const s = streak.get(t) || { cur: 0, best: 0 };
-      s.cur = w && w.name === t ? s.cur + 1 : 0;
-      s.best = Math.max(s.best, s.cur);
-      streak.set(t, s);
-    }
-    if (m.manOfTheMatch?.name) inc(potm, m.manOfTheMatch.name);
     for (const inn of [m.firstInnings, m.secondInnings]) {
-      if (inn?.battingTeam && typeof inn.totalRuns === "number" && Number.isFinite(inn.totalRuns) && inn.totalRuns >= 0) totals.push({ team: inn.battingTeam, runs: inn.totalRuns, wkts: n(inn.wickets), vs: inn.battingTeam === t1 ? t2 : t1 });
+      const team = inn?.battingTeam;
+      const vs = team === t1 ? t2 : team === t2 ? t1 : undefined;
+      if (team && vs && typeof inn?.totalRuns === "number" && Number.isFinite(inn.totalRuns) && inn.totalRuns >= 0) {
+        totals.push({ team, runs: inn.totalRuns, wkts: n(inn.wickets), vs });
+      }
     }
   }
 
-  const fromMap = (map: Map<string, number>, unit: string) => rank([...map.entries()].filter(([, v]) => v > 0), ([, v]) => v, ([k, v]) => e(k, v, `${v}`, unit));
   const empty = done.length === 0 ? "No completed matches saved yet" : undefined;
-  const appearance: RecordResult[] = [
-    { id: "mp", title: "Most Matches Played", unit: "matches", entries: fromMap(played, ""), unavailable: empty },
-    { id: "mw", title: "Most Wins", unit: "wins", note: "Playing for the winning team", entries: fromMap(wins, ""), unavailable: empty },
-    { id: "potm", title: "Most Player of the Match", unit: "awards", entries: fromMap(potm, ""), unavailable: empty || (potm.size === 0 ? "No awards saved in match history" : undefined) },
-  ];
+  const noScores = totals.length === 0 ? "No completed team scores saved yet" : undefined;
   const team: RecordResult[] = [
-    { id: "tm", title: "Most Matches", unit: "matches", entries: fromMap(tPlayed, ""), unavailable: empty },
-    { id: "tw", title: "Most Wins", unit: "wins", entries: fromMap(tWins, ""), unavailable: empty },
-    { id: "ht", title: "Highest Ever Team Score", unit: "runs", entries: rank(totals, (t) => t.runs, (t) => e(t.team, t.runs, `${t.runs}/${t.wkts}`, `vs ${t.vs}`)), unavailable: totals.length === 0 ? "No valid team scores yet" : undefined },
-    { id: "lt", title: "Lowest Ever Team Score", unit: "runs", entries: rank(totals, (t) => t.runs, (t) => e(t.team, t.runs, `${t.runs}/${t.wkts}`, `vs ${t.vs}`), { asc: true }), unavailable: totals.length === 0 ? "No valid team scores yet" : undefined },
+    { id: "ht", title: "Highest Ever Team Score", unit: "runs", entries: rank(totals, (t) => t.runs, (t) => e(t.team, t.runs, `${t.runs}/${t.wkts}`, `vs ${t.vs}`)), unavailable: noScores },
+    { id: "lt", title: "Lowest Ever Team Score", unit: "runs", entries: rank(totals, (t) => t.runs, (t) => e(t.team, t.runs, `${t.runs}/${t.wkts}`, `vs ${t.vs}`), { asc: true }), unavailable: noScores },
     { id: "bwr", title: "Biggest Win (by runs)", unit: "runs", entries: rank(winsByRuns, (t) => t.m, (t) => e(t.team, t.m, `${t.m} runs`, `vs ${t.vs}`)), unavailable: empty },
     { id: "bww", title: "Biggest Win (by wickets)", unit: "wkts", entries: rank(winsByWkts, (t) => t.m, (t) => e(t.team, t.m, `${t.m} wkts`, `vs ${t.vs}`)), unavailable: empty },
-    { id: "ws", title: "Longest Winning Streak", unit: "wins", entries: rank([...streak.entries()].filter(([, s]) => s.best > 0), ([, s]) => s.best, ([k, s]) => e(k, s.best, `${s.best}`)), unavailable: empty },
   ];
-  return { appearance, team, matchCount: done.length };
+  return { team, matchCount: done.length };
 }

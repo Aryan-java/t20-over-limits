@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { TrendingUp, Target, Award, Shield } from "lucide-react";
+import { TrendingUp, Target, Shield } from "lucide-react";
 import { useCricketStore } from "@/hooks/useCricketStore";
-import { playerRecords, historyRecords, RecordResult, StatRow } from "@/lib/recordBook";
+import { mergeTeamRecordHistory, playerRecords, historyRecords, RecordResult, StatRow } from "@/lib/recordBook";
 import { cn } from "@/lib/utils";
 
 function RecordCard({ r }: { r: RecordResult }) {
@@ -59,13 +59,13 @@ function Group({ title, icon: Icon, color, items, sub }: { title: string; icon: 
 
 export default function RecordBook({ rows }: { rows: StatRow[] }) {
   const matchHistory = useCricketStore((s) => s.matchHistory);
+  const teamRecordHistory = useCricketStore((s) => s.teamRecordHistory);
   const p = useMemo(() => playerRecords(rows), [rows]);
-  const h = useMemo(() => historyRecords((matchHistory || []) as any), [matchHistory]);
+  const h = useMemo(() => historyRecords(mergeTeamRecordHistory(teamRecordHistory || [], matchHistory || [])), [teamRecordHistory, matchHistory]);
   return (
     <div className="space-y-4">
       <Group title="Batting Records" icon={TrendingUp} color="text-primary" items={p.batting} />
       <Group title="Bowling Records" icon={Target} color="text-cricket-purple" items={p.bowling} />
-      <Group title="Appearance & Awards" icon={Award} color="text-accent" items={h.appearance} />
       <Group title="Team Records" icon={Shield} color="text-primary" items={h.team} />
     </div>
   );

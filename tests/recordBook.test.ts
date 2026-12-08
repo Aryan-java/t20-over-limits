@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { playerRecords, historyRecords, parseWinner, rank, THRESHOLDS } from "../src/lib/recordBook";
+import { playerRecords, historyRecords, mergeTeamRecordHistory, parseWinner, rank, THRESHOLDS } from "../src/lib/recordBook";
 
 const row = (name: string, o: any = {}) => ({ player_name: name, matches_batted: 0, total_runs: 0, balls_faced: 0, highest_score: 0, fifties: 0, hundreds: 0, fours: 0, sixes: 0, not_outs: 0, matches_bowled: 0, total_wickets: 0, balls_bowled: 0, runs_conceded: 0, best_bowling_wickets: 0, best_bowling_runs: 0, maidens: 0, ...o });
 
@@ -37,7 +37,7 @@ test("ties at the cutoff are all kept", () => {
 });
 
 const m = (t1: string, t2: string, result: string | null, d: number, extra: any = {}) => ({
-  isCompleted: true, result, completedAt: new Date(2026, 0, d).toISOString(),
+  id: `${t1}-${t2}-${d}`, isCompleted: true, result, completedAt: new Date(2026, 0, d).toISOString(),
   team1: { name: t1 }, team2: { name: t2 },
   team1Setup: { playingXI: [{ name: t1 + "1" }] }, team2Setup: { playingXI: [{ name: t2 + "1" }] },
   firstInnings: { battingTeam: t1, totalRuns: 180, wickets: 5 }, secondInnings: { battingTeam: t2, totalRuns: 150, wickets: 9 }, ...extra,
@@ -56,10 +56,35 @@ test("history: winners, streaks, margins, older formats", () => {
   const h = historyRecords(hist as any);
   expect(h.matchCount).toBe(4);
   const t = (id: string) => h.team.find(r => r.id === id)!;
-  expect(t("tw").entries[0]).toMatchObject({ name: "X", value: 2 });
-  expect(t("ws").entries[0]).toMatchObject({ name: "X", value: 2 });
+  expect(h.team.map(r => r.id)).toEqual(["ht", "lt", "bwr", "bww"]);
+  expect(t("ht").entries[0]).toMatchObject({ name: "X", value: 180, display: "180/5" });
+  expect(t("lt").entries[0]).toMatchObject({ name: "Y", value: 150, display: "150/9" });
   expect(t("bwr").entries[0].display).toBe("30 runs");
   expect(t("bww").entries[0].display).toBe("5 wkts");
-  expect(h.appearance.find(r => r.id === "mp")!.entries[0].value).toBe(4);
-  expect(h.appearance.find(r => r.id === "potm")!.entries[0]).toMatchObject({ name: "X1", value: 1 });
+});
+
+test("team records accumulate across tournament resets without saving full match data", () => {
+  const previous = m("Old XI", "Opposition", "Old XI won by 12 runs", 1, {
+    team1Setup: { playingXI: [{ name: "Player One" }] },
+    firstInnings: { battingTeam: "Old XI", totalRuns: 210, wickets: 3 },
+    secondInnings: { battingTeam: "Opposition", totalRuns: 198, wickets: 8 },
+  });
+  const nextTournament = m("New XI", "Rivals", "New XI won by 6 wickets", 2, {
+    team1Setup: { playingXI: [{ name: "Player Two" }] },
+    firstInnings: { battingTeam: "Rivals", totalRuns: 72, wickets: 10 },
+    secondInnings: { battingTeam: "New XI", totalRuns: 73, wickets: 4 },
+  });
+
+  const savedBeforeReset = mergeTeamRecordHistory([], [previous]);
+  const savedAfterReset = mergeTeamRecordHistory(savedBeforeReset, [nextTournament, previous]);
+  const records = historyRecords(savedAfterReset);
+  const get = (id: string) => records.team.find(r => r.id === id);
+
+  expect(savedAfterReset).toHaveLength(2);
+  expect(savedAfterReset[0]).not.toHaveProperty("team1Setup");
+  expect(savedAfterReset[0]).toMatchObject({ id: "Old XI-Opposition-1", result: "Old XI won by 12 runs" });
+  expect(get("ht")?.entries[0]).toMatchObject({ name: "Old XI", value: 210 });
+  expect(get("lt")?.entries[0]).toMatchObject({ name: "Rivals", value: 72 });
+  expect(get("bwr")?.entries[0]).toMatchObject({ name: "Old XI", value: 12 });
+  expect(get("bww")?.entries[0]).toMatchObject({ name: "New XI", value: 6 });
 });

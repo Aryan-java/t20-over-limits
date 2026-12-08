@@ -6,6 +6,7 @@ import { IPL_TEAMS_2025 } from '@/data/iplSquads';
 import { getRandomVenue, IPL_VENUES } from '@/data/venues';
 import { getPlayerCountry } from '@/data/playerCountries';
 import { buildRandomTeams } from '@/lib/randomTeams';
+import { mergeTeamRecordHistory, TeamRecordMatch } from '@/lib/recordBook';
 
 
 interface CricketStore {
@@ -13,6 +14,7 @@ interface CricketStore {
   fixtures: Fixture[];
   currentMatch: Match | null;
   matchHistory: MatchHistory[];
+  teamRecordHistory: TeamRecordMatch[];
   tournament: Tournament | null;
   tradeProposals: TradeProposal[];
 
@@ -200,6 +202,7 @@ export const useCricketStore = create<CricketStore>()(persist((set, get) => ({
   fixtures: [],
   currentMatch: null,
   matchHistory: [],
+  teamRecordHistory: [],
   tournament: null,
   tradeProposals: [],
   
@@ -806,6 +809,7 @@ export const useCricketStore = create<CricketStore>()(persist((set, get) => ({
         };
       }),
       matchHistory: [...state.matchHistory, completedMatch],
+      teamRecordHistory: mergeTeamRecordHistory(state.teamRecordHistory || [], [completedMatch]),
       fixtures: (() => {
         // Find the first UNPLAYED fixture between these two teams to mark as played
         // (handles double round-robin where teams meet twice)
@@ -1120,6 +1124,7 @@ export const useCricketStore = create<CricketStore>()(persist((set, get) => ({
   merge: (persisted: any, current: any) => {
     const merged = { ...current, ...(persisted || {}) };
     const history: any[] = merged.matchHistory || [];
+    merged.teamRecordHistory = mergeTeamRecordHistory(merged.teamRecordHistory || [], history);
     merged.fixtures = (merged.fixtures || []).map((f: any) => {
       if (!f.match) return f;
       const full = history.find(m => m.id === f.match.id);
