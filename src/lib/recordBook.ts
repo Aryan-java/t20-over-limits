@@ -101,10 +101,10 @@ function snapshotInnings(innings: HistMatch["firstInnings"]): TeamRecordMatch["f
 function toTeamRecordSnapshot(match: HistMatch): TeamRecordMatch | null {
   const team1 = match?.team1?.name;
   const team2 = match?.team2?.name;
-  if (match?.isCompleted === false || !team1 || !team2) return null;
+  if (match?.isCompleted === false || !match?.result || !team1 || !team2) return null;
   return {
     ...(match.id ? { id: match.id } : {}),
-    isCompleted: match.isCompleted !== false,
+    isCompleted: true,
     result: match.result ?? null,
     team1: { name: team1 },
     team2: { name: team2 },
@@ -139,7 +139,7 @@ export function parseWinner(m: HistMatch): { name: string; margin: number; kind:
 }
 
 export function historyRecords(history: HistMatch[]): { team: RecordResult[]; matchCount: number } {
-  const done = history.filter((m) => m && m.isCompleted !== false && m.team1?.name && m.team2?.name);
+  const done = history.filter((m) => m && m.isCompleted !== false && m.result && m.team1?.name && m.team2?.name);
   const totals: { team: string; runs: number; wkts: number; vs: string }[] = [];
   const winsByRuns: { team: string; m: number; vs: string }[] = [];
   const winsByWkts: { team: string; m: number; vs: string }[] = [];

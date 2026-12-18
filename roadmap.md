@@ -19,5 +19,4 @@
 ## Current single-player requests
 - [x] Teams/tournament reload check: saved in this browser and restored after reload (user chose browser-only; no account backup).
 - [x] DRS: batting + bowling reviews with replay animation, ball tracker, Snicko (rule tests pass; live in-match run not yet checked)
-- [ ] All-time team records: retain only the four requested score/win records across tournament resets and remove Appearance & Awards.
-- [ ] All-time team records: retain only the four requested score/win records across tournament resets and remove Appearance & Awards.
+- [x] All-time team records: retain only the four requested score/win records across tournament resets and remove Appearance & Awards.

@@ -43,7 +43,7 @@ const m = (t1: string, t2: string, result: string | null, d: number, extra: any 
   firstInnings: { battingTeam: t1, totalRuns: 180, wickets: 5 }, secondInnings: { battingTeam: t2, totalRuns: 150, wickets: 9 }, ...extra,
 });
 
-test("history: winners, streaks, margins, older formats", () => {
+test("history: team scores, win margins, and older formats", () => {
   expect(parseWinner(m("X", "Y", "Z won by 3 runs", 1) as any)).toBeNull();
   expect(parseWinner(m("X", "Y", "Match Tied - Super Over!", 1) as any)).toBeNull();
   const hist = [
@@ -87,4 +87,12 @@ test("team records accumulate across tournament resets without saving full match
   expect(get("lt")?.entries[0]).toMatchObject({ name: "Rivals", value: 72 });
   expect(get("bwr")?.entries[0]).toMatchObject({ name: "Old XI", value: 12 });
   expect(get("bww")?.entries[0]).toMatchObject({ name: "New XI", value: 6 });
+});
+
+test("team record archive skips incomplete matches", () => {
+  const completed = m("X", "Y", "X won by 3 runs", 1);
+  expect(mergeTeamRecordHistory([], [
+    { ...completed, isCompleted: false },
+    { ...completed, result: null },
+  ])).toEqual([]);
 });
